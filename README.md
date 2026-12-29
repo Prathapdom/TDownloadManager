@@ -18,9 +18,9 @@ A fast native Windows download manager for regular downloads, **Tor** (`.onion` 
 - Categories (Video, Music, Documents, Compressed, Programs, Images, Torrents), with optional per-category sub-folders.
 
 **Tor**
-- `.onion` links go through Tor automatically. Any download can be sent through Tor, and so can all downloads ("Route everything through Tor").
+- `.onion` links go through Tor automatically. Any download can be sent through Tor, and so can all downloads, torrents included ("Send every download through Tor"). A changed setting applies when a download next starts.
 - Uses a running Tor (`9050`) or Tor Browser (`9150`), or starts `tor.exe` itself (Settings › Tor).
-- Host names are resolved by Tor, never locally.
+- Host names are resolved by Tor, never locally. A direct download that is redirected to a `.onion` address stops with a message instead of looking it up.
 - Each connection gets its own circuit (SOCKS isolation).
 - If Tor is not reachable, the download fails with a clear message. It never falls back to a direct connection.
 

@@ -19,13 +19,15 @@ inline void init() {
 
 // ---------------------------------------------------------------- URLs
 
+inline bool isOnion(const std::string& host) { return host.size() > 6 && host.compare(host.size() - 6, 6, ".onion") == 0; }
+
 struct Url {
     std::string scheme, user, pass, host, path = "/"; // path includes the query string
     int port = 0;
     bool valid = false;
     bool tls() const { return scheme == "https"; }
     int defaultPort() const { return scheme == "https" ? 443 : scheme == "ftp" ? 21 : 80; }
-    bool onion() const { return host.size() > 6 && host.compare(host.size() - 6, 6, ".onion") == 0; }
+    bool onion() const { return isOnion(host); }
     std::string hostHeader() const {
         std::string h = host.find(':') != std::string::npos ? "[" + host + "]" : host;
         return port == defaultPort() ? h : h + ":" + std::to_string(port);
@@ -166,6 +168,8 @@ public:
         }
     }
     bool connectTo(const std::string& host, int port) {
+        // Never ask the local DNS for an onion name. A direct download gets here when a site redirects to one.
+        if (isOnion(host)) { err = host + " opens only through Tor. Set this download to go through Tor and try again."; return false; }
         init();
         addrinfo hints{}, *res = nullptr;
         hints.ai_family = AF_UNSPEC; hints.ai_socktype = SOCK_STREAM; hints.ai_protocol = IPPROTO_TCP;

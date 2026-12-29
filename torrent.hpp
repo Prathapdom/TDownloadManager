@@ -446,6 +446,7 @@ inline bool announceUdp(const std::string& url, const Announce& a, const std::at
     size_t slash = rest.find('/');
     Endpoint ep;
     if (!parseHostPort(rest.substr(0, slash), ep)) { r.err = "Bad tracker URL"; return false; }
+    if (net::isOnion(lower(ep.ip))) { r.err = "Tracker opens only through Tor"; return false; }
     addrinfo hints{}, *res = nullptr;
     hints.ai_family = AF_UNSPEC; hints.ai_socktype = SOCK_DGRAM;
     if (getaddrinfo(ep.ip.c_str(), std::to_string(ep.port).c_str(), &hints, &res) != 0 || !res) { r.err = "Cannot resolve tracker"; return false; }

@@ -65,6 +65,7 @@ struct HttpServer {
         auto reply = [&](const std::string& head, const std::string& body) { std::string h = head + "Connection: close\r\n\r\n"; sendAll(c, h.data(), h.size()); sendAll(c, body.data(), body.size()); };
         if (path == "/missing") { reply("HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n", "not found"); return; }
         if (path == "/redirect") { reply("HTTP/1.1 302 Found\r\nLocation: /data/moved.bin\r\nContent-Length: 0\r\n", ""); return; }
+        if (path == "/toonion") { reply("HTTP/1.1 302 Found\r\nLocation: http://tdmtestexampleonionaddr.onion/x.bin\r\nContent-Length: 0\r\n", ""); return; }
         if (path == "/away") { reply("HTTP/1.1 302 Found\r\nLocation: http://localhost:" + std::to_string(port) + "/files/away.bin\r\nContent-Length: 0\r\n", ""); return; }
         if (startsWith(path, "/chunk/")) { // the body starts with the chunk size line named in the path
             reply("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n", percentDecode(path.substr(7)) + "\r\n" + small.substr(0, 0x1000) + "\r\n5;x=y\r\nhello\r\n0\r\n\r\n");
@@ -362,6 +363,19 @@ static void testTor() {
     uint32_t d = add(base() + "/files/direct.bin");
     REQUIRE(waitFor([&] { return finished(d); }, 30000));
     REQUIRE(view(d).status == engine::Completed && !view(d).tor && socks.connects == before);
+    // A direct link that redirects to an onion address stops instead of asking the local DNS for it.
+    uint32_t o = add(base() + "/toonion");
+    REQUIRE(waitFor([&] { return finished(o); }, 30000));
+    REQUIRE(view(o).status == engine::Failed && view(o).error.find(L"opens only through Tor") != std::wstring::npos && socks.connects == before);
+    // "Send every download through Tor" covers torrents too, unless one is set to go direct.
+    engine::Item t; t.kind = engine::KindTorrent; t.url = "magnet:?xt=urn:btih:" + std::string(40, '1');
+    net::Proxy px; std::wstring perr; bool viaTor = true;
+    REQUIRE(E->proxyFor(t, px, perr, &viaTor) && !viaTor);
+    c.torAll = true; E->setConfig(c);
+    REQUIRE(E->proxyFor(t, px, perr, &viaTor) && viaTor && px.port == socks.port);
+    t.tor = 2;
+    REQUIRE(E->proxyFor(t, px, perr, &viaTor) && !viaTor);
+    c.torAll = false; E->setConfig(c);
     // Tor unreachable: a clear error instead of a silent direct connection.
     c.torPort = 1; E->setConfig(c); E->forgetTor();
     uint32_t x = add("http://unreachableonionaddress.onion/x.bin");

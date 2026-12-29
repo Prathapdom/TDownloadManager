@@ -57,7 +57,7 @@ struct Config {
     bool torLaunch = false;           // start tor.exe ourselves
     std::wstring torPath;
     int torConnections = 4;
-    bool torAll = false;              // route every download through Tor
+    bool torAll = false;              // route every download through Tor, torrents included
     bool torIsolate = true;           // separate circuit per connection (SOCKS auth isolation)
     // BitTorrent
     int btPort = 6881;
@@ -498,7 +498,7 @@ public:
         if (usedTor) *usedTor = false;
         net::Url u; net::parseUrl(it.url, u);
         bool useTor = it.tor == 1 || (it.tor == 0 && (c.torAll || u.onion()));
-        if (it.kind == KindTorrent) useTor = c.btViaTor || it.tor == 1;
+        if (it.kind == KindTorrent) useTor = c.btViaTor || it.tor == 1 || (it.tor == 0 && c.torAll);
         if (!useTor) { p = c.proxy; return true; }
         int port = torPort(c, err);
         if (!port) return false;

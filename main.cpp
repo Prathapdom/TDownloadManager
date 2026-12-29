@@ -211,7 +211,7 @@ const wchar_t* categoryGlyph(const std::wstring& c) {
 bool viaTor(const View& v) {
     if (v.tor == 1) return true;
     if (v.tor == 2) return false;
-    if (v.kind == engine::KindTorrent) return E.config().btViaTor;
+    if (v.kind == engine::KindTorrent) return E.config().btViaTor || E.config().torAll;
     net::Url u;
     return (net::parseUrl(v.url, u) && u.onion()) || E.config().torAll;
 }
