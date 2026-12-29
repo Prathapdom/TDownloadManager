@@ -547,6 +547,7 @@ public:
         http::Options o;
         o.userAgent = c.userAgent.empty() ? o.userAgent : c.userAgent;
         o.referer = it.referer; o.cookie = it.cookie; o.user = it.user; o.pass = it.pass;
+        net::parseUrl(it.url, o.origin); // extra connections and resumes start at the redirected address, which may be another site
         o.conn.proxy = p; o.conn.timeoutMs = c.timeoutSec * 1000; o.conn.verifyTls = c.verifyTls; o.conn.cancel = &it.cancel;
         return o;
     }

@@ -28,6 +28,8 @@ struct HttpServer {
     int port = 0;
     std::string big = pattern(3 << 20), small = pattern(600 << 10, 5);
     std::atomic<int> rangeRequests{0}, requests{0};
+    std::atomic<int> loginsHome{0}, loginsAway{0}; // requests carrying a cookie or login, by the host they were sent to
+    std::atomic<int> awayRequests{0};
     std::atomic<bool> quit{false};
     std::thread th;
     void start() {
@@ -54,12 +56,16 @@ struct HttpServer {
         ++requests;
         std::string path = req.substr(req.find(' ') + 1); path = path.substr(0, path.find(' '));
         std::string low = lower(req);
+        bool away = low.find("\r\nhost: localhost") != std::string::npos;
+        if (away) ++awayRequests;
+        if (low.find("\r\ncookie:") != std::string::npos || low.find("\r\nauthorization:") != std::string::npos) ++(away ? loginsAway : loginsHome);
         int64_t from = -1, to = -1;
         size_t r = low.find("\r\nrange: bytes=");
         if (r != std::string::npos) { from = _atoi64(low.c_str() + r + 15); size_t d = low.find('-', r + 15); if (d != std::string::npos && isdigit((uint8_t)low[d + 1])) to = _atoi64(low.c_str() + d + 1); }
         auto reply = [&](const std::string& head, const std::string& body) { std::string h = head + "Connection: close\r\n\r\n"; sendAll(c, h.data(), h.size()); sendAll(c, body.data(), body.size()); };
         if (path == "/missing") { reply("HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n", "not found"); return; }
         if (path == "/redirect") { reply("HTTP/1.1 302 Found\r\nLocation: /data/moved.bin\r\nContent-Length: 0\r\n", ""); return; }
+        if (path == "/away") { reply("HTTP/1.1 302 Found\r\nLocation: http://localhost:" + std::to_string(port) + "/files/away.bin\r\nContent-Length: 0\r\n", ""); return; }
         if (startsWith(path, "/chunk/")) { // the body starts with the chunk size line named in the path
             reply("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n", percentDecode(path.substr(7)) + "\r\n" + small.substr(0, 0x1000) + "\r\n5;x=y\r\nhello\r\n0\r\n\r\n");
             return;
@@ -256,6 +262,30 @@ static void testNamingAndRedirects() {
     uint32_t c = add(base() + "/named");
     REQUIRE(waitFor([&] { return finished(c); }, 30000));
     REQUIRE(view(c).path() != vb.path() && fileExists(vb.path()) && fileExists(view(c).path()));
+}
+
+static void testLoginStaysHome() {
+    auto url = [](const char* s) { net::Url u; net::parseUrl(s, u); return u; };
+    REQUIRE(http::sameSite(url("https://a.com/x"), url("https://a.com/y")));
+    REQUIRE(http::sameSite(url("http://a.com/"), url("https://a.com/")));
+    REQUIRE(!http::sameSite(url("https://a.com/"), url("http://a.com/")));
+    REQUIRE(!http::sameSite(url("https://a.com/"), url("https://b.com/")));
+    REQUIRE(!http::sameSite(url("https://a.com/"), url("https://a.com:8443/")));
+    // The same server under another name stands in for another site. Neither the extra connections nor a resume may take the login there.
+    auto login = [](engine::AddRequest& r) { r.connections = 4; r.limit = 600 << 10; r.cookie = "session=1"; r.user = "me"; r.pass = "pw"; };
+    uint32_t id = add(base() + "/away", login);
+    REQUIRE(waitFor([&] { return view(id).done > (300 << 10); }, 15000));
+    E->pause(id);
+    REQUIRE(waitFor([&] { return view(id).status == engine::Paused; }, 10000));
+    { auto it = E->find(id); std::lock_guard<std::mutex> lk(it->m); it->limit = 0; it->limiter.rate = 0; }
+    E->resume(id);
+    REQUIRE(waitFor([&] { return finished(id); }, 30000));
+    REQUIRE(view(id).status == engine::Completed && readAll(view(id).path()) == web.big);
+    REQUIRE(web.awayRequests >= 3 && web.loginsAway == 0 && web.loginsHome == 1);
+    // On the site itself every connection carries it.
+    uint32_t home = add(base() + "/files/home.bin", login);
+    REQUIRE(waitFor([&] { return web.loginsHome >= 3; }, 15000));
+    E->remove(home, true);
 }
 
 static void testChunked() {
@@ -487,6 +517,7 @@ int wmain(int argc, wchar_t** argv) {
         e.start();
         testSegmented();
         testNamingAndRedirects();
+        testLoginStaysHome();
         testChunked();
         testNoRanges();
         testPauseResume();

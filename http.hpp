@@ -25,6 +25,7 @@ struct Options {
     net::ConnectOptions conn;
     std::string userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
     std::string referer, cookie, user, pass;
+    net::Url origin; // the site the login and cookies belong to; the requested URL when not set
     std::vector<std::string> extraHeaders; // "Name: value"
     int maxRedirects = 12;
 };
@@ -228,6 +229,13 @@ private:
     }
 };
 
+// Whether u is still the site that a login or cookie was given for: the same host and port, and never https down to http.
+// Moving from http to https on the standard ports counts as the same site.
+inline bool sameSite(const net::Url& origin, const net::Url& u) {
+    if (u.host != origin.host || (origin.tls() && !u.tls())) return false;
+    return u.port == origin.port || (u.port == u.defaultPort() && origin.port == origin.defaultPort());
+}
+
 inline std::string buildRequest(const std::string& method, const net::Url& u, const Options& o, int64_t from, int64_t to, const std::string& ifRange, bool absolute, bool sameOrigin) {
     std::string req = method + " " + (absolute ? u.str() : u.path) + " HTTP/1.1\r\n";
     req += "Host: " + u.hostHeader() + "\r\n";
@@ -263,13 +271,14 @@ inline std::string statusText(int code, const std::string& reason) {
 inline std::unique_ptr<Body> request(const net::Url& start, const Options& o, int64_t from, int64_t to, std::string& err,
                                      const std::string& ifRange = "", const std::string& method = "GET") {
     net::Url u = start;
+    const net::Url& origin = o.origin.valid ? o.origin : start;
     std::string m = method;
     for (int hop = 0; hop <= o.maxRedirects; ++hop) {
         if (o.conn.cancel && *o.conn.cancel) { err = "Cancelled"; return nullptr; }
         auto s = net::connect(u, o.conn, err);
         if (!s) return nullptr;
         bool absolute = s->absoluteForm;
-        bool sameOrigin = u.host == start.host;
+        bool sameOrigin = sameSite(origin, u);
         if (!s->write(buildRequest(m, u, o, from, to, ifRange, absolute, sameOrigin))) { err = s->err; return nullptr; }
         auto b = std::make_unique<Body>();
         b->s = std::move(s);
