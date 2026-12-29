@@ -47,6 +47,24 @@ inline bool parseContentRange(const std::string& v, int64_t& a, int64_t& b, int6
     return a >= 0 && b >= a;
 }
 
+// Chunk size line: hex digits, optionally followed by spaces and a ";extension". Rejects anything negative or absurdly large.
+inline bool parseChunkSize(const std::string& line, int64_t& size) {
+    size_t i = 0;
+    int64_t v = 0;
+    for (; i < line.size(); ++i) {
+        char c = line[i];
+        int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+        if (d < 0) break;
+        if (v > (INT64_MAX >> 5)) return false;
+        v = v * 16 + d;
+    }
+    if (i == 0) return false;
+    while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) ++i;
+    if (i < line.size() && line[i] != ';') return false;
+    size = v;
+    return true;
+}
+
 // File name from Content-Disposition (RFC 6266 / 5987), UTF-8 encoded.
 inline std::string dispositionFilename(const std::string& cd) {
     std::string best, plain;
@@ -115,7 +133,7 @@ public:
                 if (!startedChunks) startedChunks = true;
                 else { if (!readLine(line)) return -1; } // CRLF after the previous chunk
                 if (!readLine(line)) return -1;
-                chunkLeft = (int64_t)strtoull(line.c_str(), nullptr, 16);
+                if (!parseChunkSize(line, chunkLeft)) { chunkLeft = 0; err = "The server sent a damaged chunk size"; return -1; }
                 if (chunkLeft == 0) {
                     while (readLine(line) && !line.empty()) {} // trailers
                     finished = true;

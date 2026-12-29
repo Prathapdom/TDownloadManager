@@ -60,6 +60,10 @@ struct HttpServer {
         auto reply = [&](const std::string& head, const std::string& body) { std::string h = head + "Connection: close\r\n\r\n"; sendAll(c, h.data(), h.size()); sendAll(c, body.data(), body.size()); };
         if (path == "/missing") { reply("HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n", "not found"); return; }
         if (path == "/redirect") { reply("HTTP/1.1 302 Found\r\nLocation: /data/moved.bin\r\nContent-Length: 0\r\n", ""); return; }
+        if (startsWith(path, "/chunk/")) { // the body starts with the chunk size line named in the path
+            reply("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n", percentDecode(path.substr(7)) + "\r\n" + small.substr(0, 0x1000) + "\r\n5;x=y\r\nhello\r\n0\r\n\r\n");
+            return;
+        }
         if (path == "/norange.bin") { reply("HTTP/1.1 200 OK\r\nContent-Length: " + std::to_string(small.size()) + "\r\n", small); return; }
         const std::string& body = big;
         std::string extra = path == "/named" ? "Content-Disposition: attachment; filename=\"report 2026.pdf\"\r\n" : "";
@@ -252,6 +256,23 @@ static void testNamingAndRedirects() {
     uint32_t c = add(base() + "/named");
     REQUIRE(waitFor([&] { return finished(c); }, 30000));
     REQUIRE(view(c).path() != vb.path() && fileExists(vb.path()) && fileExists(view(c).path()));
+}
+
+static void testChunked() {
+    int64_t n = 0;
+    REQUIRE(http::parseChunkSize("1a", n) && n == 26);
+    REQUIRE(http::parseChunkSize("FF ;name=value", n) && n == 255);
+    REQUIRE(http::parseChunkSize("0", n) && n == 0);
+    for (const char* bad : {"", " 5", "-1", "0x10", "zz", "10 20", "FFFFFFFFFFFFFFFF", "8000000000000000", "7FFFFFFFFFFFFFFF"}) REQUIRE(!http::parseChunkSize(bad, n));
+    auto get = [](const std::string& size, std::string& body, std::string& err) {
+        net::Url u; net::parseUrl(base() + "/chunk/" + size, u);
+        return http::fetch(u, http::Options(), body, err);
+    };
+    std::string body, err;
+    REQUIRE(get("1000", body, err) && body == web.small.substr(0, 0x1000) + "hello");
+    // A size with the top bit set used to become negative and overrun the read buffer.
+    REQUIRE(!get("FFFFFFFFFFFFFFFF", body, err) && !err.empty());
+    REQUIRE(!get("nonsense", body, err) && !err.empty());
 }
 
 static void testNoRanges() {
@@ -466,6 +487,7 @@ int wmain(int argc, wchar_t** argv) {
         e.start();
         testSegmented();
         testNamingAndRedirects();
+        testChunked();
         testNoRanges();
         testPauseResume();
         testFailures();
