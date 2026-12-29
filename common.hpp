@@ -183,6 +183,17 @@ inline std::wstring joinPath(const std::wstring& a, const std::wstring& b) {
 }
 inline std::wstring fileNameOf(const std::wstring& p) { size_t s = p.find_last_of(L"\\/"); return s == std::wstring::npos ? p : p.substr(s + 1); }
 inline std::wstring folderOf(const std::wstring& p) { size_t s = p.find_last_of(L"\\/"); return s == std::wstring::npos ? std::wstring() : p.substr(0, s); }
+// Marks a file as coming from the internet, as browsers do, so Windows shows its safety warning before running it.
+// Does nothing on drives without named streams, such as FAT and exFAT.
+inline bool markFromInternet(const std::wstring& path) {
+    HANDLE h = CreateFileW((path + L":Zone.Identifier").c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    static const char zone[] = "[ZoneTransfer]\r\nZoneId=3\r\n";
+    DWORD w = 0;
+    bool ok = WriteFile(h, zone, sizeof zone - 1, &w, nullptr) && w == sizeof zone - 1;
+    CloseHandle(h);
+    return ok;
+}
 inline std::wstring extensionOf(const std::wstring& n) { size_t d = n.find_last_of(L'.'); return d == std::wstring::npos || d == 0 ? L"" : lowerW(n.substr(d + 1)); }
 // "name.ext" -> "name (2).ext" until no file (or reserved name) exists.
 inline std::wstring uniquePath(const std::wstring& folder, const std::wstring& name, const std::function<bool(const std::wstring&)>& taken = nullptr) {

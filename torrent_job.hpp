@@ -1120,6 +1120,8 @@ public:
         store.finalizeSizes();
         for (auto& q : peers) { releaseReqs(*q); setInterest(*q, false); }
         if (!completeAtStart) {
+            // A torrent that was complete from the start, such as one made on this PC, is left alone.
+            for (size_t i = 0; i < store.files.size(); ++i) if (store.wanted[i] && !store.files[i].pad && fileExists(store.pathOf(i))) markFromInternet(store.pathOf(i));
             std::lock_guard<std::mutex> lk(it.m);
             it.finished = unixNow();
             finishedNow = true;

@@ -988,6 +988,7 @@ private:
         LARGE_INTEGER sz; sz.QuadPart = it.size;
         SetFilePointerEx(j.file, sz, nullptr, FILE_BEGIN); SetEndOfFile(j.file);
         CloseHandle(j.file);
+        markFromInternet(it.partPath()); // before the rename, so the finished file is never seen without it
         std::wstring final = it.path();
         if (fileExists(final)) {
             std::wstring alt = uniquePath(it.folder, it.name, [&](const std::wstring& x) { return pathTaken(x, it.id); });

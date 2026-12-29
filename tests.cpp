@@ -171,6 +171,20 @@ static uint32_t add(const std::string& url, std::function<void(engine::AddReques
     return id;
 }
 
+// Drives without named streams (FAT, exFAT, Wine) cannot hold the internet mark, so those checks are skipped there.
+static bool canMark() {
+    static int v = -1;
+    if (v < 0) {
+        std::wstring p = file(L"marktest.txt"), q = file(L"marktest2.txt"); std::string s;
+        engine::writeWholeFile(p, "x");
+        // The mark has to follow the file when it is renamed; Wine writes it as a separate file instead.
+        v = markFromInternet(p) && MoveFileExW(p.c_str(), q.c_str(), 0) && engine::readWholeFile(q + L":Zone.Identifier", s);
+        if (!v) std::cout << "Note: this drive cannot hold the internet mark, so its checks were skipped\n";
+    }
+    return v == 1;
+}
+static bool marked(const std::wstring& p) { return readAll(p + L":Zone.Identifier").find("ZoneId=3") != std::string::npos; }
+
 // ---------------------------------------------------------------- tests
 
 static void testParsing() {
@@ -245,6 +259,7 @@ static void testSegmented() {
     REQUIRE(readAll(v.path()) == web.big);
     REQUIRE(v.checkResult.find(L"verified") != std::wstring::npos);
     REQUIRE(!fileExists(v.path() + L".tdm"));
+    if (canMark()) REQUIRE(marked(v.path())); // Windows warns before running it
 
     // A wrong checksum is reported, not silently accepted.
     uint32_t bad = add(base() + "/files/big.bin", [&](engine::AddRequest& r) { r.name = L"bad.bin"; r.checksum = "md5:" + std::string(32, '0'); });
@@ -495,6 +510,7 @@ static void testTorrentTransfer(const std::wstring& exe) {
     REQUIRE(readAll(leechDir + L"\\album\\track1.bin") == f1);
     REQUIRE(readAll(leechDir + L"\\album\\disc 2\\track2.bin") == f2);
     REQUIRE(readAll(leechDir + L"\\album\\cover.jpg") == f3);
+    if (canMark()) REQUIRE(marked(leechDir + L"\\album\\track1.bin") && marked(leechDir + L"\\album\\cover.jpg") && !marked(seedDir + L"\\album\\track1.bin"));
 
     // Recheck finds every piece.
     E->pause(id);
