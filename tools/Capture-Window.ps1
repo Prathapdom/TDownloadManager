@@ -1,4 +1,4 @@
-# Captures a TDM window to PNG (works for background windows via PrintWindow).
+# Captures a BareHaul window to PNG (works for background windows via PrintWindow).
 # Usage: tools\Capture-Window.ps1 -Out shot.png [-Class TDM.Dialog] [-Send <cmdId>] [-Post <cmdId>] [-W 1200 -H 760]
 # -Send runs a WM_COMMAND synchronously; use -Post for commands that open modal dialogs (100 = Add URL, 109 = Settings).
 param([string]$Out, [string]$Class = "TDM.Main", [int]$Post = 0, [int]$Send = 0, [int]$W = 0, [int]$H = 0)

@@ -479,6 +479,44 @@ static int runSeeder(const std::wstring& torrent, const std::wstring& folder, in
     return 0;
 }
 
+static void testOldFolder() {
+    auto put = [](const std::wstring& p, const std::string& data) {
+        HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+        DWORD n = 0; REQUIRE(h != INVALID_HANDLE_VALUE && WriteFile(h, data.data(), (DWORD)data.size(), &n, nullptr)); CloseHandle(h);
+    };
+    auto setUp = [&](const wchar_t* name) {
+        std::wstring r = file(name);
+        makeDirs(r + L"\\TDM\\torrents");
+        put(r + L"\\TDM\\settings.ini", "; TDM settings. Safe\r\n[downloads]\r\n"); put(r + L"\\TDM\\downloads.ini", ""); put(r + L"\\TDM\\torrents\\a.torrent", "x");
+        return r;
+    };
+    std::wstring ini = L"\\settings.ini", empty = file(L"roam0");
+    makeDirs(empty);
+    REQUIRE(settings::settingsPathIn(empty) == empty + L"\\BareHaul" + ini);
+
+    std::wstring r = setUp(L"roam1");
+    REQUIRE(settings::settingsPathIn(r) == r + L"\\BareHaul" + ini);
+    REQUIRE(!fileExists(r + L"\\TDM") && fileExists(r + L"\\BareHaul\\downloads.ini") && fileExists(r + L"\\BareHaul\\torrents\\a.torrent"));
+    REQUIRE(settings::settingsPathIn(r) == r + L"\\BareHaul" + ini);
+
+    r = setUp(L"roam2"); // an old copy is open
+    HANDLE m = CreateMutexW(nullptr, FALSE, settings::mutexName(r + L"\\TDM" + ini).c_str());
+    REQUIRE(settings::settingsPathIn(r) == r + L"\\TDM" + ini && !fileExists(r + L"\\BareHaul"));
+    CloseHandle(m);
+    REQUIRE(settings::settingsPathIn(r) == r + L"\\BareHaul" + ini);
+
+    r = setUp(L"roam3"); // both folders: the new one wins and the old one is left alone
+    makeDirs(r + L"\\BareHaul");
+    REQUIRE(settings::settingsPathIn(r) == r + L"\\BareHaul" + ini && fileExists(r + L"\\TDM\\downloads.ini"));
+
+    r = setUp(L"roam4"); // another program's files are in there too
+    put(r + L"\\TDM\\other.cfg", "x");
+    REQUIRE(settings::settingsPathIn(r) == r + L"\\TDM" + ini && fileExists(r + L"\\TDM\\other.cfg") && !fileExists(r + L"\\BareHaul"));
+
+    r = file(L"roam5"); // a folder of the same name that was never ours
+    makeDirs(r + L"\\TDM"); put(r + L"\\TDM\\settings.ini", "[General]\r\n");
+    REQUIRE(settings::settingsPathIn(r) == r + L"\\BareHaul" + ini && fileExists(r + L"\\TDM\\settings.ini"));
+}
 static void testTorrentTransfer(const std::wstring& exe) {
     std::wstring seedDir = file(L"seed"), leechDir = file(L"leech");
     makeDirs(seedDir + L"\\album\\disc 2"); makeDirs(leechDir);
@@ -556,6 +594,7 @@ int wmain(int argc, wchar_t** argv) {
         testQueue();
         testTorrentTransfer(argv[0]);
         testSettings();
+        testOldFolder();
         e.shutdown();
         delete E; E = nullptr;
         std::cout << "All " << checks << " checks passed\n";

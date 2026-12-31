@@ -1,4 +1,4 @@
-// TDM: native Win32 download manager (segmented HTTP/HTTPS, Tor, BitTorrent).
+// BareHaul: native Win32 download manager (segmented HTTP/HTTPS, Tor, BitTorrent).
 #include "settings.hpp"
 #include <commctrl.h>
 #include <commdlg.h>
@@ -19,8 +19,9 @@ constexpr UINT WM_ENGINE = WM_APP + 1, WM_FINISHED = WM_APP + 2, WM_TRAY = WM_AP
 constexpr ULONG_PTR CopyDataArgs = 0x7D4A11C3;
 constexpr int SearchEditId = 200;
 constexpr UINT_PTR TimerSave = 1, TimerSearch = 2, TimerBanner = 3;
-const wchar_t* const AppName = L"TDM";
-const wchar_t* const AppTitle = L"TDM Download Manager";
+const wchar_t* const AppName = L"BareHaul";
+const wchar_t* const AppTitle = L"BareHaul Download Manager";
+// The class names keep the old name TDM; see mutexName in settings.hpp.
 const wchar_t* const MainClass = L"TDM.Main";
 const wchar_t* const ListClass = L"TDM.List";
 const wchar_t* const DetailsClass = L"TDM.Details";
@@ -1487,7 +1488,7 @@ struct SettingsDialog : Dialog {
         userAgent = Ed(126, X, 276, W, widen(c.userAgent));
 
         at = 2;
-        L(L"TDM uses Tor's SOCKS port for .onion links and for downloads you send through Tor.", X, 14, W, P.muted);
+        L(L"Used for .onion links and for downloads you send through Tor.", X, 14, W, P.muted);
         torAll = Tg(140, L"Send every download through Tor", X - 4, 40, W, c.torAll);
         torIsolate = Tg(141, L"Use a separate Tor circuit for each connection", X - 4, 74, W, c.torIsolate);
         L(L"SOCKS host", X, 114, 300); L(L"Port (0 = find 9050 / 9150)", X + 230, 114, 220);
@@ -1514,11 +1515,11 @@ struct SettingsDialog : Dialog {
         at = 4;
         clip = Tg(180, L"Offer to download links I copy", X - 4, 10, W, u.clipboard);
         tray = Tg(181, L"Show an icon in the notification area", X - 4, 44, W, u.tray);
-        closeTray = Tg(182, L"Closing the window keeps TDM running there", X - 4, 78, W, u.closeToTray);
+        closeTray = Tg(182, L"Closing the window keeps BareHaul running there", X - 4, 78, W, u.closeToTray);
         notify = Tg(183, L"Notify me when a download finishes", X - 4, 112, W, u.notify);
         confirmDel = Tg(184, L"Ask before removing downloads", X - 4, 146, W, u.confirmDelete);
         startMin = Tg(185, L"Start minimized", X - 4, 180, W, u.startMinimized);
-        Bt(186, L"Open magnet links and .torrent files with TDM", X, 226, 330);
+        Bt(186, L"Open magnet links and .torrent files with BareHaul", X, 226, 350);
         regStatus = L(L"", X, 266, W, P.muted);
 
         button(IDCANCEL, L"Cancel", 420, 412, 96, 32);
@@ -1596,7 +1597,7 @@ struct SettingsDialog : Dialog {
             std::wstring err;
             bool r = registerHandlers(err);
             staticColor[regStatus] = r ? P.success : P.danger;
-            SetWindowTextW(regStatus, r ? L"Done. Magnet links and .torrent files now open in TDM." : err.c_str());
+            SetWindowTextW(regStatus, r ? L"Done. Magnet links and .torrent files now open in BareHaul." : err.c_str());
             return true;
         }
         if (id != IDOK) return false;
@@ -1623,7 +1624,7 @@ struct CreateTorrentDialog : Dialog {
         label(L"Piece size", 20, 208, 200);
         piece = combo(105, 20, 231, 200, {L"Automatic", L"256 KB", L"512 KB", L"1 MB", L"2 MB", L"4 MB", L"8 MB", L"16 MB"}, 0);
         priv = toggle(106, L"Private (trackers only, no DHT or PEX)", 236, 226, 304, false);
-        seed = toggle(107, L"Start seeding it in TDM", 16, 270, 300, true);
+        seed = toggle(107, L"Start seeding it in BareHaul", 16, 270, 300, true);
         status = label(L"", 20, 312, 520, 20, P.muted);
         button(IDCANCEL, L"Cancel", 336, 344, 96, 32);
         button(IDOK, L"Create…", 440, 344, 100, 32, 1);
@@ -1905,10 +1906,12 @@ bool registerHandlers(std::wstring& err) {
     std::wstring base = L"Software\\Classes\\";
     bool ok = set(base + L"magnet", nullptr, L"URL:Magnet link") && set(base + L"magnet", L"URL Protocol", L"") &&
               set(base + L"magnet\\DefaultIcon", nullptr, icon) && set(base + L"magnet\\shell\\open\\command", nullptr, cmd) &&
-              set(base + L"TDM.torrent", nullptr, L"BitTorrent file") && set(base + L"TDM.torrent\\DefaultIcon", nullptr, icon) &&
-              set(base + L"TDM.torrent\\shell\\open\\command", nullptr, cmd) && set(base + L".torrent", nullptr, L"TDM.torrent") &&
-              set(base + L".torrent\\OpenWithProgids", L"TDM.torrent", L"");
+              set(base + L"BareHaul.torrent", nullptr, L"BitTorrent file") && set(base + L"BareHaul.torrent\\DefaultIcon", nullptr, icon) &&
+              set(base + L"BareHaul.torrent\\shell\\open\\command", nullptr, cmd) && set(base + L".torrent", nullptr, L"BareHaul.torrent") &&
+              set(base + L".torrent\\OpenWithProgids", L"BareHaul.torrent", L"");
     if (!ok) { err = L"Could not write the file associations."; return false; }
+    RegDeleteTreeW(HKEY_CURRENT_USER, (base + L"TDM.torrent").c_str()); // left by versions called TDM
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, (base + L".torrent\\OpenWithProgids").c_str(), L"TDM.torrent");
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
     return true;
 }
@@ -2021,9 +2024,9 @@ void showMoreMenu() {
     sep(m);
     addItem(m, CmdDownloadsFolder, L"Open download folder");
     addItem(m, CmdSettingsFolder, L"Open settings folder");
-    addItem(m, CmdRegister, L"Open magnet links and .torrent files with TDM");
+    addItem(m, CmdRegister, L"Open magnet links and .torrent files with BareHaul");
     sep(m);
-    addItem(m, CmdAbout, L"About TDM");
+    addItem(m, CmdAbout, L"About BareHaul");
     addItem(m, CmdExit, L"Exit\tCtrl+Q");
     if (int r = popup(m, below(CmdMore, true), TPM_RIGHTALIGN)) execute(r);
 }
@@ -2069,7 +2072,7 @@ void showColumnMenu(POINT pt) {
 }
 void showTrayMenu() {
     HMENU m = CreatePopupMenu();
-    addItem(m, CmdShow, L"Show TDM");
+    addItem(m, CmdShow, L"Show BareHaul");
     addItem(m, CmdAddUrl, L"Add URL…");
     sep(m);
     addItem(m, CmdResumeAll, L"Resume all");
@@ -2191,14 +2194,14 @@ void execute(int cmd) {
     case CmdToggleDetails: S.ui.details = !S.ui.details; refreshChrome(); scheduleSave(); break;
     case CmdRegister: {
         std::wstring err;
-        if (registerHandlers(err)) showMessage(AppTitle, L"Magnet links and .torrent files now open in TDM.");
+        if (registerHandlers(err)) showMessage(AppTitle, L"Magnet links and .torrent files now open in BareHaul.");
         else showMessage(AppTitle, err);
         break;
     }
     case CmdSettingsFolder: ShellExecuteW(gMain, nullptr, folderOf(gSettingsPath).c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
     case CmdDownloadsFolder: { std::wstring f = E.config().folder; makeDirs(f); ShellExecuteW(gMain, nullptr, f.c_str(), nullptr, nullptr, SW_SHOWNORMAL); break; }
     case CmdAbout:
-        showMessage(L"About TDM", L"TDM Download Manager 1.0\n\nSegmented HTTP and HTTPS downloads with resume, Tor (.onion and SOCKS5) and BitTorrent "
+        showMessage(L"About BareHaul", L"BareHaul Download Manager 1.0\n\nSegmented HTTP and HTTPS downloads with resume, Tor (.onion and SOCKS5) and BitTorrent "
                                   L"(magnet links, DHT, PEX, seeding).\n\nSettings: " + gSettingsPath);
         break;
     case CmdExit: reallyQuit = true; PostMessageW(gMain, WM_CLOSE, 0, 0); break;
@@ -2626,14 +2629,6 @@ LRESULT CALLBACK MainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 // ---------------------------------------------------------------- startup
 
-std::wstring instanceKey() {
-    std::wstring p = gSettingsPath;
-    CharLowerBuffW(&p[0], (DWORD)p.size());
-    uint32_t hsh = 2166136261u;
-    for (wchar_t c : p) { hsh ^= (uint32_t)c; hsh *= 16777619u; }
-    wchar_t buf[16]; swprintf(buf, 16, L"%08X", hsh);
-    return buf;
-}
 HWND findInstance(const std::wstring& key) {
     struct Ctx { std::wstring key; HWND found; } ctx{key, nullptr};
     EnumWindows([](HWND h, LPARAM lp) -> BOOL {
@@ -2670,8 +2665,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     LocalFree(argv);
 
     gSettingsPath = settings::defaultPath();
-    std::wstring key = instanceKey();
-    HANDLE mutex = CreateMutexW(nullptr, FALSE, (L"Local\\TDM-" + key).c_str());
+    std::wstring key = settings::instanceKey(gSettingsPath);
+    HANDLE mutex = CreateMutexW(nullptr, FALSE, settings::mutexName(gSettingsPath).c_str());
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         HWND other = nullptr;
         for (int i = 0; i < 40 && !other; ++i) { other = findInstance(key); if (!other) Sleep(50); }

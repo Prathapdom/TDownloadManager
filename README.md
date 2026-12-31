@@ -1,6 +1,8 @@
-# TDM Download Manager
+# BareHaul Download Manager
 
-A fast native Windows download manager for regular downloads, **Tor** (`.onion` and routing any link through Tor) and **BitTorrent** (`.torrent` files and magnet links). It is plain C++17 and Win32 and builds to one portable `dist\TDM.exe` of about 1 MB, with no installer and no runtime dependencies.
+A fast native Windows download manager for regular downloads, **Tor** (`.onion` and routing any link through Tor) and **BitTorrent** (`.torrent` files and magnet links). It is plain C++17 and Win32 and builds to one portable `dist\BareHaul.exe` of about 1 MB, with no installer and no runtime dependencies.
+
+Version 1.0.0 was called TDM. BareHaul takes over its settings and download list on the first start.
 
 ## Features
 
@@ -48,7 +50,7 @@ A fast native Windows download manager for regular downloads, **Tor** (`.onion` 
 - Drag and drop links and `.torrent` files.
 - Single instance: links opened elsewhere go to the running window.
 - Notification-area icon, completion notifications, and progress on the taskbar button. Windows does not sleep while downloads are active.
-- Can register itself for `magnet:` links and `.torrent` files (More › "Open magnet links and .torrent files with TDM"). This writes to HKCU only.
+- Can register itself for `magnet:` links and `.torrent` files (More › "Open magnet links and .torrent files with BareHaul"). This writes to HKCU only.
 
 Not included: browser extensions, FTP, video-site grabbing, UPnP port mapping, and BitTorrent v2-only torrents.
 
@@ -73,16 +75,16 @@ Not included: browser extensions, FTP, video-site grabbing, UPnP port mapping, a
 ## Command line
 
 ```
-TDM.exe [--silent] [--minimized] <url | magnet | file.torrent> ...
+BareHaul.exe [--silent] [--minimized] <url | magnet | file.torrent> ...
 ```
 
-Links open the Add dialog pre-filled; `--silent` adds them straight to the queue. A running TDM receives the arguments.
+Links open the Add dialog pre-filled; `--silent` adds them straight to the queue. A running BareHaul receives the arguments.
 
 ## Settings
 
 Everything is stored in text files, not the registry:
 
-- `%APPDATA%\TDM\settings.ini`: options and window layout. The environment variable `TDM_SETTINGS` can point elsewhere, which allows portable or test setups.
+- `%APPDATA%\BareHaul\settings.ini`: options and window layout. The environment variable `BAREHAUL_SETTINGS` can point elsewhere, which allows portable or test setups.
 - `downloads.ini` next to it: the download list.
 - `torrents\` next to it: copies of `.torrent` metadata and resume data.
 

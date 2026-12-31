@@ -535,7 +535,7 @@ public:
                 return p;
             }
         }
-        err = L"Tor is not running. Start Tor Browser, or set tor.exe in Settings so TDM can start it.";
+        err = L"Tor is not running. Start Tor Browser, or set tor.exe in Settings so BareHaul can start it.";
         { std::lock_guard<std::mutex> lk(tor.m); tor.state = 3; tor.message = L"Tor not found"; }
         return 0;
     }

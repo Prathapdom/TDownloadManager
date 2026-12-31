@@ -357,7 +357,7 @@ public:
         d += "e";
         if (hasMeta) d += "13:metadata_sizei" + std::to_string(meta.info.size()) + "e";
         if (listenPort) d += "1:pi" + std::to_string(listenPort) + "e";
-        d += "4:reqqi250e1:v" + bt::bstr("TDM 1.0") + "e";
+        d += "4:reqqi250e1:v" + bt::bstr("BareHaul 1.0") + "e";
         sendMsg(p, 20, std::string(1, '\0') + d);
     }
     void setInterest(BtPeer& p, bool v) {
@@ -1013,7 +1013,7 @@ public:
                 else {
                     http::Options o;
                     o.conn.proxy = proxy; o.conn.timeoutMs = viaTor ? 60000 : 15000; o.conn.verifyTls = false; o.conn.cancel = &stopTrackers;
-                    o.userAgent = "TDM/1.0";
+                    o.userAgent = "BareHaul/1.0";
                     o.maxRedirects = 3;
                     ok = bt::announceHttp(url, a, o, r);
                 }
@@ -1065,7 +1065,7 @@ public:
                 if (startsWith(lower(u), "udp://")) { if (!tor) bt::announceUdp(u, a, nullptr, r); }
                 else {
                     http::Options o;
-                    o.conn.proxy = px; o.conn.timeoutMs = tor ? 30000 : 8000; o.conn.verifyTls = false; o.userAgent = "TDM/1.0";
+                    o.conn.proxy = px; o.conn.timeoutMs = tor ? 30000 : 8000; o.conn.verifyTls = false; o.userAgent = "BareHaul/1.0";
                     bt::announceHttp(u, a, o, r);
                 }
             }).detach();

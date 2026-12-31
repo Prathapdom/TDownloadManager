@@ -1,5 +1,5 @@
 param([string]$Destination = (Join-Path $PSScriptRoot 'Assets'))
-# Draws the TDM icon: a download arrow dropping into a tray on a blue tile, with a small progress bar.
+# Draws the BareHaul icon: a download arrow dropping into a tray on a blue tile, with a small progress bar.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 New-Item -ItemType Directory -Path $Destination -Force | Out-Null

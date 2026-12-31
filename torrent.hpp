@@ -283,7 +283,7 @@ inline std::string createTorrent(const std::wstring& path, int64_t pieceLen, con
         t += "8:announce" + bstr(trackers[0]);
         if (trackers.size() > 1) { t += "13:announce-listl"; for (auto& x : trackers) t += "l" + bstr(x) + "e"; t += "e"; }
     }
-    t += "10:created by" + bstr("TDM 1.0") + "13:creation datei" + std::to_string((long long)time(nullptr)) + "e";
+    t += "10:created by" + bstr("BareHaul 1.0") + "13:creation datei" + std::to_string((long long)time(nullptr)) + "e";
     t += "4:info" + info + "e";
     return t;
 }
@@ -815,7 +815,7 @@ public:
 inline std::string clientName(const std::string& pid) {
     if (pid.size() < 8 || pid[0] != '-' || pid[7] != '-') return "";
     std::string code = pid.substr(1, 2), ver = pid.substr(3, 4);
-    static const std::pair<const char*, const char*> names[] = {{"qB", "qBittorrent"}, {"TR", "Transmission"}, {"UT", "\xC2\xB5Torrent"}, {"UM", "\xC2\xB5Torrent Mac"}, {"LT", "libtorrent"}, {"lt", "rTorrent"}, {"DE", "Deluge"}, {"AZ", "Vuze"}, {"BT", "BitTorrent"}, {"BI", "BiglyBT"}, {"TD", "TDM"}, {"KT", "KTorrent"}, {"FD", "Free Download Manager"}, {"WW", "WebTorrent"}, {"TX", "Tixati"}};
+    static const std::pair<const char*, const char*> names[] = {{"qB", "qBittorrent"}, {"TR", "Transmission"}, {"UT", "\xC2\xB5Torrent"}, {"UM", "\xC2\xB5Torrent Mac"}, {"LT", "libtorrent"}, {"lt", "rTorrent"}, {"DE", "Deluge"}, {"AZ", "Vuze"}, {"BT", "BitTorrent"}, {"BI", "BiglyBT"}, {"TD", "BareHaul"}, {"KT", "KTorrent"}, {"FD", "Free Download Manager"}, {"WW", "WebTorrent"}, {"TX", "Tixati"}};
     std::string n = code;
     for (auto& p : names) if (code == p.first) n = p.second;
     std::string v;

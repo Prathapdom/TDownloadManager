@@ -1,12 +1,14 @@
-# TDM — handoff notes for Claude
+# BareHaul — handoff notes for Claude
 
-TDM is a download manager: **Windows only**, native **C++17 + Win32**, no frameworks. It handles HTTP(S), Tor (SOCKS5, `.onion`) and BitTorrent (`.torrent` and magnet links). It builds to a single static, portable `dist\TDM.exe` of about 1 MB. User-facing docs are in `README.md`; this file covers what you need to change the code safely.
+BareHaul is a download manager: **Windows only**, native **C++17 + Win32**, no frameworks. It handles HTTP(S), Tor (SOCKS5, `.onion`) and BitTorrent (`.torrent` and magnet links). It builds to a single static, portable `dist\BareHaul.exe` of about 1 MB. User-facing docs are in `README.md`; this file covers what you need to change the code safely.
 
 The user's brief:
 - fast and responsive;
 - a native Windows app;
 - all the usual download-manager features, for both regular and Tor downloads ("Tor" meaning **both** the Tor network and BitTorrent);
 - the same style as the sibling projects BareLog (`F:\Prathap\Others\BareLogClone-source-and-app`), BareGrep and NoteUltra: custom-painted chrome, INI settings rather than the registry, and `build.ps1` with tests.
+
+The app was called TDM up to 1.0.0. These keep the old name on purpose: the `.tdm` ending of unfinished downloads, the window class names and the single-instance mutex (`TDM.Main`, `Local\TDM-…`), the `tdm` namespace and the BitTorrent client code `TD`. `settings::settingsPathIn` renames the old `%APPDATA%\TDM` folder on the first start.
 
 ## Build & test
 
@@ -16,18 +18,18 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -SkipTests # exe only
 ```
 
 - **Compiler:** TDM-GCC 9.2 at `F:\Software\TDM-GCC-64\bin\g++.exe`, with windres from the same folder.
-- **Close running copies first.** Stop any running `TDM.exe` before rebuilding, or the link step fails.
+- **Close running copies first.** Stop any running `BareHaul.exe` before rebuilding, or the link step fails.
 - **Always finish with a full `build.ps1`.** It ends with `All N checks passed`, then `UI integration: N checks passed`, then `Built:`.
 - **Engine tests:** `tests.cpp` → `dist\engine-tests.exe`.
   - Everything runs against local servers in the test process: an HTTP server with ranges, and a SOCKS5 server that stands in for Tor.
   - The BitTorrent test re-launches the exe as `--seed <torrent> <dir> <port>`, because `BtServices` is a per-process singleton. The main process then leeches over a magnet link with `x.pe`.
   - The corporate network blocks BitTorrent and Tor, so never write tests that need the internet.
-- **UI tests:** `ui-tests.cpp` → `dist\ui-tests.exe <TDM.exe>`.
-  - Launches the app hidden, with `TDM_SETTINGS` pointing at a temp INI file.
+- **UI tests:** `ui-tests.cpp` → `dist\ui-tests.exe <BareHaul.exe>`.
+  - Launches the app hidden, with `BAREHAUL_SETTINGS` pointing at a temp INI file.
   - Forwards links through a second instance, drives the app with `WM_COMMAND`, and reads state back through `WM_TESTQUERY`. The query cases are in `MainProc`.
   - The clipboard checks skip themselves when the session has no clipboard, which is the case in the agent shell.
 - **Visual check:** `tools\Capture-Window.ps1 -Out x.png [-Send cmdId | -Post cmdId] [-Class TDM.Dialog]`.
-  - Set `$env:TDM_SETTINGS` to a scratch path first, so the user's real `%APPDATA%\TDM` is never touched.
+  - Set `$env:BAREHAUL_SETTINGS` to a scratch path first, so the user's real `%APPDATA%\BareHaul` is never touched.
   - Theme commands are 3100–3103. Add URL is 100 (use `-Post`), and Settings is 109.
 
 ## Files

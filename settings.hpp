@@ -1,5 +1,5 @@
-// TDM settings and download list, stored as UTF-8 text files (not the registry):
-//   %APPDATA%\TDM\settings.ini   (or the path in the TDM_SETTINGS environment variable)
+// BareHaul settings and download list, stored as UTF-8 text files (not the registry):
+//   %APPDATA%\BareHaul\settings.ini   (or the path in the BAREHAUL_SETTINGS environment variable)
 //   downloads.ini and torrents\  next to it.
 // Passwords and cookies are encrypted for the current Windows user with DPAPI.
 #pragma once
@@ -34,16 +34,68 @@ struct Settings {
     Ui ui;
 };
 
+// Name of the mutex held while a copy runs with these settings. The app was called TDM up to 1.0.0; this name and the
+// window class in main.cpp stay as they were, so that an old copy that is still open is found and gets the links.
+inline std::wstring instanceKey(const std::wstring& settingsPath) {
+    std::wstring p = settingsPath;
+    CharLowerBuffW(&p[0], (DWORD)p.size());
+    uint32_t hsh = 2166136261u;
+    for (wchar_t c : p) { hsh ^= (uint32_t)c; hsh *= 16777619u; }
+    wchar_t buf[16]; swprintf(buf, 16, L"%08X", hsh);
+    return buf;
+}
+inline std::wstring mutexName(const std::wstring& settingsPath) { return L"Local\\TDM-" + instanceKey(settingsPath); }
+inline bool instanceRunning(const std::wstring& settingsPath) {
+    HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, mutexName(settingsPath).c_str());
+    if (m) CloseHandle(m);
+    return m != nullptr;
+}
+// True when one of the two files in the folder was written by this app under its old name (another program may use a folder
+// called TDM too).
+inline bool isOldDataFolder(const std::wstring& dir) {
+    for (auto name : {L"\\settings.ini", L"\\downloads.ini"}) {
+        HANDLE f = CreateFileW((dir + name).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (f == INVALID_HANDLE_VALUE) continue;
+        char head[16]{}; DWORD n = 0;
+        bool ours = ReadFile(f, head, sizeof head, &n, nullptr) && std::string(head, n).find("; TDM ") != std::string::npos;
+        CloseHandle(f);
+        if (ours) return true;
+    }
+    return false;
+}
+inline bool onlyOwnFiles(const std::wstring& dir) {
+    WIN32_FIND_DATAW fd;
+    HANDLE f = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    bool ok = true;
+    do {
+        bool known = false;
+        for (auto name : {L".", L"..", L"settings.ini", L"downloads.ini", L"torrents", L"tor-data"}) if (!_wcsicmp(fd.cFileName, name)) known = true;
+        if (!known) ok = false;
+    } while (ok && FindNextFileW(f, &fd));
+    FindClose(f);
+    return ok;
+}
+// Settings and the download list used to live in a folder called TDM. It is renamed in one step on the first start. If that
+// cannot be done (an old copy is open, a file is in use, or another program's files are in it), the old folder is used as it is.
+inline std::wstring settingsPathIn(const std::wstring& roaming) {
+    std::wstring now = roaming + L"\\BareHaul", old = roaming + L"\\TDM", ini = L"\\settings.ini";
+    if (fileExists(now) || !isOldDataFolder(old)) return now + ini;
+    if (!instanceRunning(old + ini) && onlyOwnFiles(old) && MoveFileExW(old.c_str(), now.c_str(), 0)) return now + ini;
+    return (fileExists(now) ? now : old) + ini;
+}
 inline std::wstring defaultPath() {
     wchar_t env[32768];
-    DWORD n = GetEnvironmentVariableW(L"TDM_SETTINGS", env, 32768);
-    if (n && n < 32768) return env;
+    for (auto name : {L"BAREHAUL_SETTINGS", L"TDM_SETTINGS"}) {
+        DWORD n = GetEnvironmentVariableW(name, env, 32768);
+        if (n && n < 32768) return env;
+    }
     PWSTR appData = nullptr;
     std::wstring dir;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &appData))) dir = appData;
     CoTaskMemFree(appData);
     if (dir.empty()) { wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); dir = tmp; }
-    return dir + L"\\TDM\\settings.ini";
+    return settingsPathIn(dir);
 }
 inline std::wstring defaultDownloadFolder() {
     PWSTR p = nullptr;
@@ -98,7 +150,7 @@ inline int clampInt(int v, int lo, int hi) { return std::max(lo, std::min(hi, v)
 inline std::string protect(const std::string& s) {
     if (s.empty()) return s;
     DATA_BLOB in{(DWORD)s.size(), (BYTE*)s.data()}, out{};
-    if (!CryptProtectData(&in, L"TDM", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) return std::string();
+    if (!CryptProtectData(&in, L"BareHaul", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) return std::string();
     std::string r = "dp:" + hex(out.pbData, out.cbData);
     LocalFree(out.pbData);
     return r;
@@ -228,7 +280,7 @@ inline bool save(const std::wstring& path, const Settings& s) {
     const Ui& u = s.ui;
     auto b = [](bool v) { return v ? std::string("1") : std::string("0"); };
     auto n = [](int64_t v) { return std::to_string((long long)v); };
-    std::string o = "; TDM settings. Safe to edit while TDM is closed.\r\n";
+    std::string o = "; BareHaul settings. Safe to edit while BareHaul is closed.\r\n";
     o += "[downloads]\r\n";
     o += "folder=" + escW(c.folder) + "\r\n";
     o += "maxActive=" + n(c.maxActive) + "\r\n";
@@ -420,7 +472,7 @@ public:
         }
         if (ids != lastIds) dirty = true;
         if (!dirty) return true;
-        std::string o = "; TDM download list. Safe to edit while TDM is closed.\r\n";
+        std::string o = "; BareHaul download list. Safe to edit while BareHaul is closed.\r\n";
         for (auto& it : all) if (!it->removed) o += itemText(*it);
         lastIds = ids;
         return writeText(path, o);

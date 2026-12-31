@@ -1,4 +1,4 @@
-// Hidden-window integration test: launches TDM.exe with an isolated settings file, feeds it links through a
+// Hidden-window integration test: launches BareHaul.exe with an isolated settings file, feeds it links through a
 // second instance (as a browser or the shell would), and drives it with WM_COMMAND / WM_TESTQUERY.
 #ifndef UNICODE
 #define UNICODE
@@ -60,7 +60,7 @@ PROCESS_INFORMATION launch(const std::wstring& exe, const std::wstring& args) {
     std::wstring command = L"\"" + exe + L"\" " + args;
     STARTUPINFOW si{}; si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
     PROCESS_INFORMATION pi{};
-    require(CreateProcessW(exe.c_str(), &command[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi), "launch TDM");
+    require(CreateProcessW(exe.c_str(), &command[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi), "launch BareHaul");
     CloseHandle(pi.hThread);
     return pi;
 }
@@ -143,7 +143,7 @@ int wmain(int argc, wchar_t** argv) {
     std::wstring savedClipboard;
     bool clipboardTouched = false;
     try {
-        require(argc == 2, "pass the TDM.exe path");
+        require(argc == 2, "pass the BareHaul.exe path");
         std::wstring exe = argv[1];
         WSADATA wd; WSAStartup(MAKEWORD(2, 2), &wd);
         web.start();
@@ -153,7 +153,7 @@ int wmain(int argc, wchar_t** argv) {
         std::wstring ini = root + L"\\settings.ini", downloads = root + L"\\Downloads";
         writeFile(ini, "[downloads]\r\nfolder=" + narrow(downloads) + "\r\n[bittorrent]\r\ndht=0\r\nport=" + std::to_string(48000 + GetCurrentProcessId() % 1000) +
                        "\r\n[ui]\r\ntheme=1\r\ntray=0\r\nconfirmDelete=0\r\nnotify=0\r\nclipboard=1\r\n");
-        SetEnvironmentVariableW(L"TDM_SETTINGS", ini.c_str());
+        SetEnvironmentVariableW(L"BAREHAUL_SETTINGS", ini.c_str());
 
         pi = launch(exe, L"");
         attach(pi);
