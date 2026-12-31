@@ -283,7 +283,7 @@ inline std::string createTorrent(const std::wstring& path, int64_t pieceLen, con
         t += "8:announce" + bstr(trackers[0]);
         if (trackers.size() > 1) { t += "13:announce-listl"; for (auto& x : trackers) t += "l" + bstr(x) + "e"; t += "e"; }
     }
-    t += "10:created by" + bstr("BareHaul 1.0") + "13:creation datei" + std::to_string((long long)time(nullptr)) + "e";
+    t += "10:created by" + bstr("BareHaul 1.1") + "13:creation datei" + std::to_string((long long)time(nullptr)) + "e";
     t += "4:info" + info + "e";
     return t;
 }

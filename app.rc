@@ -1,8 +1,8 @@
 1 24 "app.manifest"
 1 ICON "packaging/Assets/app.ico"
 1 VERSIONINFO
- FILEVERSION 1,0,0,0
- PRODUCTVERSION 1,0,0,0
+ FILEVERSION 1,1,0,0
+ PRODUCTVERSION 1,1,0,0
  FILEOS 0x40004
  FILETYPE 0x1
 BEGIN
@@ -12,8 +12,8 @@ BEGIN
   BEGIN
    VALUE "FileDescription", "BareHaul Download Manager\0"
    VALUE "ProductName", "BareHaul\0"
-   VALUE "FileVersion", "1.0.0\0"
-   VALUE "ProductVersion", "1.0.0\0"
+   VALUE "FileVersion", "1.1.0\0"
+   VALUE "ProductVersion", "1.1.0\0"
    VALUE "OriginalFilename", "BareHaul.exe\0"
   END
  END

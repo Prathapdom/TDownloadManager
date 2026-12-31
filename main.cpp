@@ -2201,7 +2201,7 @@ void execute(int cmd) {
     case CmdSettingsFolder: ShellExecuteW(gMain, nullptr, folderOf(gSettingsPath).c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
     case CmdDownloadsFolder: { std::wstring f = E.config().folder; makeDirs(f); ShellExecuteW(gMain, nullptr, f.c_str(), nullptr, nullptr, SW_SHOWNORMAL); break; }
     case CmdAbout:
-        showMessage(L"About BareHaul", L"BareHaul Download Manager 1.0\n\nSegmented HTTP and HTTPS downloads with resume, Tor (.onion and SOCKS5) and BitTorrent "
+        showMessage(L"About BareHaul", L"BareHaul Download Manager 1.1\n\nSegmented HTTP and HTTPS downloads with resume, Tor (.onion and SOCKS5) and BitTorrent "
                                   L"(magnet links, DHT, PEX, seeding).\n\nSettings: " + gSettingsPath);
         break;
     case CmdExit: reallyQuit = true; PostMessageW(gMain, WM_CLOSE, 0, 0); break;
